@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>متابعة المهام</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --primary:#3C3489;--primary-dark:#26215C;--primary-light:#EEEDFE;
+  --success:#0F6E56;--success-light:#EAF3DE;
+  --warning:#854F0B;--warning-light:#FAEEDA;
+  --danger:#A32D2D;--danger-light:#FCEBEB;
+  --info:#185FA5;--info-light:#E6F1FB;
+  --bg:#f8f7f4;--surface:#fff;--border:rgba(0,0,0,0.1);
+  --text:#1a1a1a;--muted:#666;--radius:10px;--rsm:6px;
+  --sh:0 1px 4px rgba(0,0,0,0.08);--shmd:0 4px 20px rgba(0,0,0,0.13);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+
+.header{background:var(--primary);color:#fff;padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:56px;box-shadow:0 2px 8px rgba(0,0,0,0.2);position:sticky;top:0;z-index:50;}
+.header h1{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.hbtns{display:flex;gap:7px;flex-wrap:wrap;}
+.btn{padding:6px 14px;border-radius:var(--rsm);border:none;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-family:inherit;transition:all .15s;font-weight:500;}
+.btn-w{background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);}
+.btn-w:hover{background:rgba(255,255,255,0.28);}
+.btn-p{background:var(--primary);color:#fff;}
+.btn-p:hover{background:var(--primary-dark);}
+.btn-o{background:#fff;color:var(--primary);border:1.5px solid var(--primary);}
+.btn-o:hover{background:var(--primary-light);}
+.btn-sm{padding:4px 9px;font-size:12px;}
+.btn-esm{background:var(--primary-light);color:var(--primary);border:none;}
+.btn-esm:hover{background:#CECBF6;}
+.btn-dsm{background:var(--danger-light);color:var(--danger);border:none;}
+.btn-dsm:hover{background:#f7c1c1;}
+
+.wrap{max-width:1320px;margin:0 auto;padding:1.25rem;}
+
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:1.25rem;}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(3,1fr);}}
+@media(max-width:580px){.metrics{grid-template-columns:repeat(2,1fr);}}
+.mc{background:var(--surface);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--sh);border-right:4px solid #ddd;}
+.mc.total{border-color:var(--primary)}.mc.done{border-color:var(--success)}.mc.prog{border-color:var(--info)}.mc.pend{border-color:var(--warning)}.mc.late{border-color:var(--danger)}
+.ml{font-size:12px;color:var(--muted)}.mv{font-size:26px;font-weight:700}.ms{font-size:11px;color:var(--muted)}
+.mc.total .mv{color:var(--primary)}.mc.done .mv{color:var(--success)}.mc.prog .mv{color:var(--info)}.mc.pend .mv{color:var(--warning)}.mc.late .mv{color:var(--danger)}
+
+.charts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:1.25rem;}
+@media(max-width:900px){.charts{grid-template-columns:1fr;}}
+.cc{background:var(--surface);border-radius:var(--radius);padding:14px;box-shadow:var(--sh);}
+.ct{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px;}
+.cw{position:relative;height:175px;}
+.leg{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px;}
+.li{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);}
+.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+.toolbar{background:var(--surface);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--sh);margin-bottom:12px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:space-between;}
+.tf{display:flex;gap:9px;flex-wrap:wrap;flex:1;}
+.toolbar input,.toolbar select{padding:6px 10px;border:1px solid var(--border);border-radius:var(--rsm);font-size:13px;font-family:inherit;background:var(--bg);color:var(--text);outline:none;}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--primary);}
+.toolbar input{min-width:170px;}
+
+.tcard{background:var(--surface);border-radius:var(--radius);box-shadow:var(--sh);overflow:hidden;margin-bottom:1.25rem;}
+table{width:100%;border-collapse:collapse;}
+thead{background:#f4f3f0;}
+th{padding:10px 13px;text-align:right;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap;border-bottom:1px solid var(--border);user-select:none;}
+th:hover{color:var(--primary);}
+td{padding:10px 13px;border-bottom:1px solid rgba(0,0,0,0.05);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#fafaf8;}
+.ttitle{font-weight:600;font-size:13px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tnotes{font-size:11px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+.b-done{background:var(--success-light);color:var(--success)}.b-prog{background:var(--info-light);color:var(--info)}
+.b-pend{background:var(--warning-light);color:var(--warning)}.b-late{background:var(--danger-light);color:var(--danger)}
+.b-high{background:var(--danger-light);color:var(--danger)}.b-med{background:var(--warning-light);color:var(--warning)}.b-low{background:var(--success-light);color:var(--success)}
+
+.pw{display:flex;align-items:center;gap:7px;}
+.pb{flex:1;min-width:60px;background:#e8e6e0;border-radius:4px;height:6px;}
+.pf{height:6px;border-radius:4px;background:var(--primary);transition:width .3s;}
+.pp{font-size:11px;color:var(--muted);min-width:28px;}
+
+/* Attach chip */
+.ach{display:inline-flex;align-items:center;gap:3px;background:var(--primary-light);color:var(--primary);border-radius:10px;padding:2px 9px;font-size:11px;font-weight:600;cursor:pointer;border:none;font-family:inherit;}
+.ach:hover{background:#CECBF6;}
+
+.ra{display:flex;gap:4px;}
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--muted);}
+
+/* Modals */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;align-items:flex-start;justify-content:center;padding:1.5rem 1rem;overflow-y:auto;}
+.mo.open{display:flex;}
+.modal{background:var(--surface);border-radius:var(--radius);padding:1.4rem;width:530px;max-width:100%;box-shadow:var(--shmd);margin:auto;}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.1rem;}
+.mh h2{font-size:16px;font-weight:700;color:var(--primary);}
+.xbtn{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);padding:1px 6px;border-radius:4px;}
+.xbtn:hover{background:#eee;}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.fgrp{display:flex;flex-direction:column;gap:4px;}
+.fgrp.full{grid-column:1/-1;}
+.fgrp label{font-size:12px;font-weight:600;color:var(--muted);}
+.fgrp input,.fgrp select,.fgrp textarea{padding:7px 10px;border:1px solid var(--border);border-radius:var(--rsm);font-size:13px;font-family:inherit;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s;}
+.fgrp input:focus,.fgrp select:focus,.fgrp textarea:focus{border-color:var(--primary);background:#fff;}
+.fgrp textarea{height:70px;resize:vertical;}
+.fgrp input[type=range]{padding:4px 0;cursor:pointer;accent-color:var(--primary);}
+.mfoot{margin-top:1.1rem;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--border);padding-top:1rem;}
+
+/* Attachment zone */
+.az{border:2px dashed var(--border);border-radius:var(--rsm);padding:14px;text-align:center;cursor:pointer;color:var(--muted);font-size:13px;transition:all .2s;margin-top:4px;line-height:1.7;}
+.az:hover,.az.drag{border-color:var(--primary);background:var(--primary-light);color:var(--primary);}
+.alist{display:flex;flex-direction:column;gap:5px;margin-top:7px;}
+.aitem{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--bg);border-radius:var(--rsm);border:1px solid var(--border);font-size:12px;}
+.aname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);}
+.asize{color:var(--muted);white-space:nowrap;font-size:11px;flex-shrink:0;}
+.adl{background:none;border:none;cursor:pointer;color:var(--info);font-size:12px;padding:2px 5px;border-radius:4px;text-decoration:none;display:inline-flex;align-items:center;gap:3px;flex-shrink:0;}
+.adl:hover{background:var(--info-light);}
+.adel{background:none;border:none;cursor:pointer;color:var(--danger);font-size:17px;padding:0 3px;line-height:1;flex-shrink:0;}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+.foot{text-align:center;padding:.8rem;color:var(--muted);font-size:12px;}
+@media print{.hbtns,.ra,.mo,.az{display:none!important;}.header{position:static;}body{background:#fff;}}
+@media(max-width:700px){.wrap{padding:.8rem;}.header{padding:0 .8rem;}th,td{padding:7px 7px;}table{font-size:12px;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📋 نظام متابعة المهام</h1>
+  <div class="hbtns">
+    <button class="btn btn-w" onclick="exportExcel()">📊 Excel</button>
+    <button class="btn btn-w" onclick="window.print()">🖨️ طباعة</button>
+    <button class="btn btn-w" onclick="openModal()">+ مهمة جديدة</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="metrics" id="metrics"></div>
+
+  <div class="charts">
+    <div class="cc"><div class="ct">توزيع الحالات</div><div class="leg" id="leg1"></div><div class="cw"><canvas id="c1"></canvas></div></div>
+    <div class="cc"><div class="ct">الأولوية</div><div class="leg" id="leg2"></div><div class="cw"><canvas id="c2"></canvas></div></div>
+    <div class="cc"><div class="ct">إنجاز المسؤولين</div><div class="cw"><canvas id="c3"></canvas></div></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="tf">
+      <input type="text" id="search" placeholder="🔍 بحث..." oninput="render()">
+      <select id="fStatus" onchange="render()"><option value="">كل الحالات</option><option>منجزة</option><option>جارية</option><option>معلقة</option><option>متأخرة</option></select>
+      <select id="fPriority" onchange="render()"><option value="">كل الأولويات</option><option>عالية</option><option>متوسطة</option><option>منخفضة</option></select>
+      <select id="filterOwner" onchange="render()"><option value="">كل المسؤولين</option></select>
+    </div>
+    <button class="btn btn-o" onclick="openModal()">+ إضافة مهمة</button>
+  </div>
+
+  <div class="tcard">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortBy('title')">المهمة ↕</th>
+          <th onclick="sortBy('owner')">المسؤول ↕</th>
+          <th onclick="sortBy('priority')">الأولوية ↕</th>
+          <th onclick="sortBy('status')">الحالة ↕</th>
+          <th onclick="sortBy('due')">الموعد ↕</th>
+          <th>الإنجاز</th>
+          <th onclick="sortBy('category')">التصنيف ↕</th>
+          <th>المرفقات</th>
+          <th style="width:80px">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <div class="foot">نظام متابعة المهام · البيانات والمرفقات محفوظة محلياً في المتصفح</div>
+</div>
+
+<!-- Task Modal -->
+<div class="mo" id="taskModal">
+  <div class="modal">
+    <div class="mh">
+      <h2 id="modalTitle">إضافة مهمة جديدة</h2>
+      <button class="xbtn" onclick="closeModal()">×</button>
+    </div>
+    <div class="fg">
+      <div class="fgrp full"><label>اسم المهمة *</label><input id="fTitle" type="text" placeholder="عنوان المهمة..."></div>
+      <div class="fgrp"><label>المسؤول *</label><input id="mfOwner" type="text" placeholder="اسم المسؤول"></div>
+      <div class="fgrp"><label>التصنيف</label><input id="fCat" type="text" placeholder="تقارير، تطوير..."></div>
+      <div class="fgrp"><label>الأولوية</label><select id="fPri"><option>عالية</option><option selected>متوسطة</option><option>منخفضة</option></select></div>
+      <div class="fgrp"><label>الحالة</label><select id="fStat"><option>معلقة</option><option>جارية</option><option>منجزة</option><option>متأخرة</option></select></div>
+      <div class="fgrp"><label>تاريخ البداية</label><input id="fStart" type="date"></div>
+      <div class="fgrp"><label>الموعد النهائي</label><input id="fDue" type="date"></div>
+      <div class="fgrp full">
+        <label>نسبة الإنجاز: <span id="pctLbl">0</span>%</label>
+        <input id="fPct" type="range" min="0" max="100" value="0" oninput="document.getElementById('pctLbl').textContent=this.value">
+      </div>
+      <div class="fgrp full"><label>ملاحظات</label><textarea id="fNotes" placeholder="تفاصيل إضافية..."></textarea></div>
+
+      <!-- Attachments section -->
+      <div class="fgrp full">
+        <label>📎 المرفقات</label>
+        <div class="az" id="dropZone"
+          onclick="document.getElementById('fileIn').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')"
+          ondragleave="this.classList.remove('drag')"
+          ondrop="onDrop(event)">
+          اسحب الملفات هنا أو <strong>اضغط للرفع</strong><br>
+          <span style="font-size:11px">PDF · Word · Excel · صور · أي ملف (حد أقصى 5MB للملف)</span>
+        </div>
+        <input type="file" id="fileIn" multiple style="display:none" onchange="onFileSelect(this.files)">
+        <div class="alist" id="attachList"></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-o" onclick="closeModal()">إلغاء</button>
+      <button class="btn btn-p" onclick="saveTask()">💾 حفظ المهمة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Attachments Viewer Modal -->
+<div class="mo" id="viewModal">
+  <div class="modal" style="max-width:460px;">
+    <div class="mh">
+      <h2 id="viewTitle">مرفقات المهمة</h2>
+      <button class="xbtn" onclick="closeView()">×</button>
+    </div>
+    <div class="alist" id="viewList"></div>
+    <div class="mfoot"><button class="btn btn-o" onclick="closeView()">إغلاق</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SK='tasktracker_v3', AK='taskattach_v3';
+let tasks=loadTasks(), attachments=loadAttach();
+let nextId=tasks.length?Math.max(...tasks.map(t=>t.id))+1:1;
+let sortCol='due',sortDir=1,editId=null,pendingAttach=[];
+let chart1,chart2,chart3;
+
+function loadTasks(){
+  try{const d=localStorage.getItem(SK);if(d)return JSON.parse(d);}catch(e){}
+  return [
+    {id:1,title:'تحليل بيانات الربع الأول',owner:'فاطمة علي',category:'تحليل',priority:'عالية',status:'منجزة',start:'2026-04-01',due:'2026-04-15',pct:100,notes:'تم الانتهاء بنجاح'},
+    {id:2,title:'إعداد تقرير الأداء الشهري',owner:'أحمد محمد',category:'تقارير',priority:'عالية',status:'جارية',start:'2026-05-01',due:'2026-05-20',pct:65,notes:''},
+    {id:3,title:'تصميم داشبورد المبيعات',owner:'فاطمة علي',category:'تطوير',priority:'متوسطة',status:'جارية',start:'2026-05-05',due:'2026-05-28',pct:40,notes:'يحتاج مراجعة'},
+    {id:4,title:'مراجعة عقود الموردين',owner:'سارة خالد',category:'إدارة',priority:'منخفضة',status:'معلقة',start:'2026-05-10',due:'2026-06-01',pct:0,notes:''},
+    {id:5,title:'تحديث قاعدة البيانات',owner:'أحمد محمد',category:'تطوير',priority:'عالية',status:'متأخرة',start:'2026-04-10',due:'2026-04-30',pct:20,notes:'تأخر بسبب متطلبات إضافية'},
+    {id:6,title:'إعداد عرض مجلس الإدارة Q2',owner:'سارة خالد',category:'تقارير',priority:'عالية',status:'معلقة',start:'2026-05-12',due:'2026-05-30',pct:0,notes:''},
+    {id:7,title:'تدريب الفريق على أدوات AI',owner:'فاطمة علي',category:'تدريب',priority:'متوسطة',status:'منجزة',start:'2026-04-20',due:'2026-05-05',pct:100,notes:''},
+    {id:8,title:'إعداد خطة التوظيف Q3',owner:'سارة خالد',category:'إدارة',priority:'متوسطة',status:'جارية',start:'2026-05-08',due:'2026-06-05',pct:30,notes:'بانتظار موافقة الميزانية'},
+  ];
+}
+function saveTasks(){try{localStorage.setItem(SK,JSON.stringify(tasks));}catch(e){toast('⚠️ مساحة التخزين ممتلئة');}}
+function loadAttach(){try{const d=localStorage.getItem(AK);if(d)return JSON.parse(d);}catch(e){}return {};}
+function saveAttach(){try{localStorage.setItem(AK,JSON.stringify(attachments));}catch(e){toast('⚠️ لا توجد مساحة كافية للمرفق');}}
+
+const SC={منجزة:'b-done',جارية:'b-prog',معلقة:'b-pend',متأخرة:'b-late'};
+const PC={عالية:'b-high',متوسطة:'b-med',منخفضة:'b-low'};
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600);}
+function fmtSize(b){if(b<1024)return b+'B';if(b<1048576)return Math.round(b/1024)+'KB';return (b/1048576).toFixed(1)+'MB';}
+function fileIcon(type){
+  if(!type)return '📎';
+  if(type.startsWith('image/'))return '🖼️';
+  if(type.includes('pdf'))return '📄';
+  if(type.includes('word')||type.includes('document'))return '📝';
+  if(type.includes('sheet')||type.includes('excel')||type.includes('csv'))return '📊';
+  if(type.includes('presentation')||type.includes('powerpoint'))return '📑';
+  if(type.includes('zip')||type.includes('rar')||type.includes('7z'))return '🗜️';
+  return '📎';
+}
+
+// File handling
+function onDrop(e){
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  onFileSelect(e.dataTransfer.files);
+}
+function onFileSelect(files){
+  const MAX=5*1024*1024;
+  Array.from(files).forEach(file=>{
+    if(file.size>MAX){toast('⚠️ '+file.name+' أكبر من 5MB');return;}
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      pendingAttach.push({name:file.name,size:file.size,type:file.type,data:ev.target.result});
+      renderPending();
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('fileIn').value='';
+}
+function renderPending(){
+  document.getElementById('attachList').innerHTML=pendingAttach.map((a,i)=>`
+    <div class="aitem">
+      <span style="font-size:18px">${fileIcon(a.type)}</span>
+      <span class="aname" title="${esc(a.name)}">${esc(a.name)}</span>
+      <span class="asize">${fmtSize(a.size)}</span>
+      <button class="adel" onclick="removePending(${i})" title="حذف المرفق">×</button>
+    </div>`).join('');
+}
+function removePending(i){pendingAttach.splice(i,1);renderPending();}
+
+// Table render
+function getFiltered(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const fs=document.getElementById('fStatus').value;
+  const fp=document.getElementById('fPriority').value;
+  const fo=document.getElementById('filterOwner').value;
+  return tasks.filter(t=>
+    (!q||t.title.toLowerCase().includes(q)||t.owner.toLowerCase().includes(q)||(t.category||'').toLowerCase().includes(q))&&
+    (!fs||t.status===fs)&&(!fp||t.priority===fp)&&(!fo||t.owner===fo)
+  ).sort((a,b)=>{
+    let va=a[sortCol]||'',vb=b[sortCol]||'';
+    if(sortCol==='pct'){va=+va;vb=+vb;}
+    return va<vb?-sortDir:va>vb?sortDir:0;
+  });
+}
+
+function render(){
+  const data=getFiltered();
+  const owners=[...new Set(tasks.map(t=>t.owner))].sort();
+  const sel=document.getElementById('filterOwner');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">كل المسؤولين</option>'+owners.map(o=>`<option${o===cur?' selected':''}>${o}</option>`).join('');
+
+  const tbody=document.getElementById('tbody');
+  if(!data.length){
+    tbody.innerHTML='<tr><td colspan="9"><div class="empty">📭 لا توجد مهام تطابق البحث</div></td></tr>';
+  } else {
+    tbody.innerHTML=data.map(t=>{
+      const isLate=t.status!=='منجزة'&&t.due&&t.due<new Date().toISOString().slice(0,10);
+      const atts=attachments[t.id]||[];
+      const attCell=atts.length
+        ?`<button class="ach" onclick="viewAttach(${t.id})">📎 ${atts.length} مرفق</button>`
+        :`<span style="color:var(--muted);font-size:12px">—</span>`;
+      return `<tr>
+        <td><div class="ttitle" title="${esc(t.title)}">${esc(t.title)}</div>${t.notes?`<div class="tnotes">${esc(t.notes)}</div>`:''}</td>
+        <td style="white-space:nowrap">${esc(t.owner)}</td>
+        <td><span class="badge ${PC[t.priority]}">${t.priority}</span></td>
+        <td><span class="badge ${SC[t.status]}">${t.status}</span></td>
+        <td style="font-size:12px;color:${isLate?'var(--danger)':'var(--muted)'};white-space:nowrap">${t.due||'—'}</td>
+        <td><div class="pw"><div class="pb"><div class="pf" style="width:${t.pct}%"></div></div><span class="pp">${t.pct}%</span></div></td>
+        <td style="font-size:12px;color:var(--muted)">${esc(t.category||'—')}</td>
+        <td>${attCell}</td>
+        <td><div class="ra">
+          <button class="btn btn-sm btn-esm" onclick="editTask(${t.id})">✏️</button>
+          <button class="btn btn-sm btn-dsm" onclick="deleteTask(${t.id})">🗑️</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  }
+  updateMetrics();updateCharts();
+}
+
+function updateMetrics(){
+  const n=tasks.length,done=tasks.filter(t=>t.status==='منجزة').length,prog=tasks.filter(t=>t.status==='جارية').length,late=tasks.filter(t=>t.status==='متأخرة').length,pend=tasks.filter(t=>t.status==='معلقة').length;
+  document.getElementById('metrics').innerHTML=`
+    <div class="mc total"><div class="ml">إجمالي المهام</div><div class="mv">${n}</div><div class="ms">جميع المهام</div></div>
+    <div class="mc done"><div class="ml">منجزة ✅</div><div class="mv">${done}</div><div class="ms">${n?Math.round(done/n*100):0}%</div></div>
+    <div class="mc prog"><div class="ml">جارية 🔄</div><div class="mv">${prog}</div><div class="ms">قيد التنفيذ</div></div>
+    <div class="mc pend"><div class="ml">معلقة ⏳</div><div class="mv">${pend}</div><div class="ms">لم تبدأ</div></div>
+    <div class="mc late"><div class="ml">متأخرة ⚠️</div><div class="mv">${late}</div><div class="ms">تحتاج متابعة</div></div>`;
+}
+
+function updateCharts(){
+  const sc={منجزة:'#0F6E56',جارية:'#185FA5',معلقة:'#854F0B',متأخرة:'#A32D2D'};
+  const pc={عالية:'#A32D2D',متوسطة:'#854F0B',منخفضة:'#0F6E56'};
+  const sC={منجزة:0,جارية:0,معلقة:0,متأخرة:0},pC={عالية:0,متوسطة:0,منخفضة:0};
+  tasks.forEach(t=>{sC[t.status]++;pC[t.priority]++;});
+  document.getElementById('leg1').innerHTML=Object.keys(sC).map(k=>`<div class="li"><span class="ld" style="background:${sc[k]}"></span>${k}(${sC[k]})</div>`).join('');
+  document.getElementById('leg2').innerHTML=Object.keys(pC).map(k=>`<div class="li"><span class="ld" style="background:${pc[k]}"></span>${k}(${pC[k]})</div>`).join('');
+  if(chart1)chart1.destroy();if(chart2)chart2.destroy();if(chart3)chart3.destroy();
+  chart1=new Chart(document.getElementById('c1'),{type:'doughnut',data:{labels:Object.keys(sC),datasets:[{data:Object.values(sC),backgroundColor:Object.keys(sC).map(k=>sc[k]),borderWidth:3,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false}}}});
+  chart2=new Chart(document.getElementById('c2'),{type:'bar',data:{labels:Object.keys(pC),datasets:[{data:Object.values(pC),backgroundColor:Object.keys(pC).map(k=>pc[k]),borderRadius:5,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#888'}},y:{grid:{color:'rgba(0,0,0,0.06)'},ticks:{color:'#888',stepSize:1}}}}});
+  const owners=[...new Set(tasks.map(t=>t.owner))];
+  const avgs=owners.map(o=>{const ot=tasks.filter(t=>t.owner===o);return Math.round(ot.reduce((s,t)=>s+t.pct,0)/ot.length);});
+  chart3=new Chart(document.getElementById('c3'),{type:'bar',data:{labels:owners,datasets:[{data:avgs,backgroundColor:'#3C3489',borderRadius:5,borderWidth:0}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{min:0,max:100,grid:{color:'rgba(0,0,0,0.06)'},ticks:{color:'#888',callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:'#555',font:{size:11}}}}}});
+}
+
+function sortBy(col){sortCol===col?sortDir*=-1:(sortCol=col,sortDir=1);render();}
+
+function openModal(id=null){
+  editId=id; pendingAttach=[];
+  document.getElementById('attachList').innerHTML='';
+  document.getElementById('modalTitle').textContent=id?'تعديل المهمة':'إضافة مهمة جديدة';
+  if(id){
+    const t=tasks.find(x=>x.id===id);
+    document.getElementById('fTitle').value=t.title;
+    document.getElementById('mfOwner').value=t.owner;
+    document.getElementById('fCat').value=t.category||'';
+    document.getElementById('fPri').value=t.priority;
+    document.getElementById('fStat').value=t.status;
+    document.getElementById('fStart').value=t.start||'';
+    document.getElementById('fDue').value=t.due||'';
+    document.getElementById('fPct').value=t.pct;
+    document.getElementById('pctLbl').textContent=t.pct;
+    document.getElementById('fNotes').value=t.notes||'';
+    pendingAttach=[...(attachments[id]||[])];
+    renderPending();
+  } else {
+    ['fTitle','mfOwner','fCat','fStart','fDue','fNotes'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('fPri').value='متوسطة';
+    document.getElementById('fStat').value='معلقة';
+    document.getElementById('fPct').value=0;
+    document.getElementById('pctLbl').textContent='0';
+  }
+  document.getElementById('taskModal').classList.add('open');
+  setTimeout(()=>document.getElementById('fTitle').focus(),80);
+}
+
+function closeModal(){document.getElementById('taskModal').classList.remove('open');pendingAttach=[];}
+
+function saveTask(){
+  const title=document.getElementById('fTitle').value.trim();
+  const owner=document.getElementById('mfOwner').value.trim();
+  if(!title){alert('يرجى إدخال اسم المهمة');return;}
+  if(!owner){alert('يرجى إدخال اسم المسؤول');return;}
+  const t={
+    id:editId||nextId++,title,owner,
+    category:document.getElementById('fCat').value.trim(),
+    priority:document.getElementById('fPri').value,
+    status:document.getElementById('fStat').value,
+    start:document.getElementById('fStart').value,
+    due:document.getElementById('fDue').value,
+    pct:Math.min(100,Math.max(0,parseInt(document.getElementById('fPct').value)||0)),
+    notes:document.getElementById('fNotes').value.trim(),
+  };
+  if(editId){const i=tasks.findIndex(x=>x.id===editId);tasks[i]=t;}
+  else tasks.push(t);
+  if(pendingAttach.length>0) attachments[t.id]=pendingAttach;
+  else if(editId) delete attachments[t.id];
+  saveTasks();saveAttach();
+  closeModal();render();
+  toast(editId?'✅ تم تحديث المهمة':'✅ تمت إضافة المهمة');
+}
+
+function editTask(id){openModal(id);}
+
+function deleteTask(id){
+  const t=tasks.find(x=>x.id===id);
+  if(!confirm('هل تريد حذف المهمة:\n"'+t.title+'"؟'))return;
+  tasks=tasks.filter(x=>x.id!==id);
+  delete attachments[id];
+  saveTasks();saveAttach();render();
+  toast('🗑️ تم حذف المهمة');
+}
+
+function viewAttach(taskId){
+  const t=tasks.find(x=>x.id===taskId);
+  const atts=attachments[taskId]||[];
+  document.getElementById('viewTitle').textContent='📎 مرفقات: '+t.title;
+  document.getElementById('viewList').innerHTML=atts.length
+    ?atts.map(a=>`
+      <div class="aitem">
+        <span style="font-size:20px">${fileIcon(a.type)}</span>
+        <span class="aname" title="${esc(a.name)}">${esc(a.name)}</span>
+        <span class="asize">${fmtSize(a.size)}</span>
+        <a class="adl" href="${a.data}" download="${esc(a.name)}">⬇️ تحميل</a>
+      </div>`).join('')
+    :'<div style="text-align:center;color:var(--muted);padding:1.5rem">لا توجد مرفقات</div>';
+  document.getElementById('viewModal').classList.add('open');
+}
+function closeView(){document.getElementById('viewModal').classList.remove('open');}
+
+function exportExcel(){
+  const hdrs=['المهمة','المسؤول','التصنيف','الأولوية','الحالة','تاريخ البداية','الموعد النهائي','نسبة الإنجاز','عدد المرفقات','ملاحظات'];
+  const rows=tasks.map(t=>[t.title,t.owner,t.category||'',t.priority,t.status,t.start||'',t.due||'',t.pct+'%',(attachments[t.id]||[]).length,t.notes||'']);
+  const ws=XLSX.utils.aoa_to_sheet([hdrs,...rows]);
+  ws['!cols']=[30,16,14,12,12,14,14,14,12,30].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'المهام');
+  const sC={منجزة:0,جارية:0,معلقة:0,متأخرة:0};
+  tasks.forEach(t=>sC[t.status]++);
+  const ws2=XLSX.utils.aoa_to_sheet([['البيان','العدد'],['الإجمالي',tasks.length],...Object.entries(sC)]);
+  ws2['!cols']=[{wch:20},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws2,'الملخص');
+  XLSX.writeFile(wb,'متابعة_المهام_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('📊 تم تصدير Excel بنجاح');
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeModal();closeView();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&document.getElementById('taskModal').classList.contains('open'))saveTask();
+});
+document.getElementById('taskModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.getElementById('viewModal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeView();});
+
+render();
+</script>
+</body>
+</html>
